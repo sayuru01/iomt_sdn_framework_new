@@ -23,6 +23,7 @@ FAST_MODE_HOLD = 2.5
 FORCE_FAST = os.environ.get("FORCE_FAST_BASELINE", "0") == "1"
 OBSERVATION_ONLY = os.environ.get("OBSERVATION_ONLY", "0") == "1"
 PILOT_H8_PORT_SCAN = os.environ.get("PILOT_H8_PORT_SCAN", "0") == "1"
+PHASE11_HEALTH = os.environ.get("PHASE11_HEALTH", "0") == "1"
 FLOW_IDLE_TIMEOUT = 600
 IP_FLOW_PRIORITY = 10
 L2_FLOW_PRIORITY = 1
@@ -105,6 +106,12 @@ class IoMTController(app_manager.RyuApp):
         self._classification_log_file.flush()
         self._detection_event_log_path = os.path.join(LOG_DIR, f'detection_events_{stamp}.jsonl')
         self._detection_event_log_file = open(self._detection_event_log_path, 'w')
+        if PHASE11_HEALTH:
+            self._phase11_health_path = os.path.join(LOG_DIR, f'phase11_health_{stamp}.csv')
+            self._phase11_health_file = open(self._phase11_health_path, 'w', newline='')
+            self._phase11_health_writer = csv.writer(self._phase11_health_file)
+            self._phase11_health_writer.writerow(['timestamp', 'switch_dpid'])
+            self._phase11_health_file.flush()
 
     def _record_detection_events(self, dpid, events):
         self.latest_detection_events[dpid] = events
@@ -342,6 +349,10 @@ class IoMTController(app_manager.RyuApp):
                         if result['request_fast']:
                             self.trigger_fast_mode()
                     self._record_detection_events(dpid, events)
+                    # Opt-in proof that this detection poll completed successfully.
+                    if PHASE11_HEALTH:
+                        self._phase11_health_writer.writerow([f'{time.time():.6f}', dpid])
+                        self._phase11_health_file.flush()
         except Exception as e:
             print(f"[!] stats processing failed on dp {dpid}: {e}")
 
